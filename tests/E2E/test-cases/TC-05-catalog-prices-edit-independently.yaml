@@ -1,0 +1,37 @@
+customSteps: |
+  akaunting-sign-in
+  click "Items"
+  click "New Item"
+  click "Service"
+  enter stored value "itemName" into "Name"
+  enter stored value "caseTag" into "Description"
+  enter "12.34" into "Sale Price"
+  enter "8.76" into "Purchase Price"
+  check that input "Sale Price" has value "12.34"
+  check that input "Purchase Price" has value "8.76"
+  click button "Save"
+  reload
+  check that page contains stored value from "itemName"
+  check that first table at row containing stored value "itemName" contains "$12.34"
+  check that first table at row containing stored value "itemName" contains "$8.76"
+  click stored value "itemName"
+  check that input "Sale Price" has value "12.34"
+  check that input "Purchase Price" has value "8.76"
+  click input "Sale Price"
+  type ctrl+a
+  type backspace
+  type "13.45"
+  type tab
+  check that input "Sale Price" has value "13.45"
+  check that input "Purchase Price" has value "8.76"
+  click button "Save"
+  reload
+  check that page contains stored value from "itemName"
+  check that first table at row containing stored value "itemName" contains "$13.45"
+  check that first table at row containing stored value "itemName" contains "$8.76"
+  check that first table at row containing stored value "itemName" doesn't contain "$12.34"
+  click stored value "itemName"
+  check that input "Sale Price" has value "13.45"
+  check that input "Purchase Price" has value "8.76"
+  akaunting-remove-item
+labels: ["akaunting-ci-catalog-prices"]

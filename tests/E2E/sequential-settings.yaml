@@ -1,0 +1,7 @@
+# Supported serial-execution override used by the installed CLI itself.
+# Capacity caps remain separate; restrictParallelization is server-restricted.
+maximumNumerOfRetries: 0
+maximumNumberOfPreviousClickRetries: 0
+useParallelCombinator: false
+screenWidth: 1920
+screenHeight: 1080
