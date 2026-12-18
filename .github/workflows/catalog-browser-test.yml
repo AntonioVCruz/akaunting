@@ -1,0 +1,93 @@
+name: Catalog browser test
+
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  catalog:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref_type == 'branch') ||
+      (github.event_name == 'pull_request' &&
+      github.event.label.name == 'run-catalog-e2e' &&
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    concurrency:
+      group: akaunting-catalog-${{ vars.TESTRIGOR_SUITE_ID }}
+      cancel-in-progress: false
+    env:
+      FIXTURE_URL: http://localhost:13040
+    steps:
+      - name: Check browser test configuration
+        id: config
+        env:
+          SUITE: ${{ vars.TESTRIGOR_SUITE_ID }}
+          TOKEN: ${{ secrets.TESTRIGOR_CI_TOKEN }}
+          AKAUNTING_API_KEY: ${{ secrets.AKAUNTING_API_KEY }}
+        run: |
+          if [[ $SUITE =~ ^[[:alnum:]]+$ && $TOKEN =~ [^[:space:]] && $AKAUNTING_API_KEY =~ [^[:space:]] ]]; then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'Catalog browser test skipped. Configure TESTRIGOR_SUITE_ID, TESTRIGOR_CI_TOKEN and AKAUNTING_API_KEY.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Check out the test revision
+        if: steps.config.outputs.ready == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Set up PHP
+        if: steps.config.outputs.ready == 'true'
+        uses: shivammathur/setup-php@5f1304b0609e3fa262f44beac993bd4bafd5ce26 # v2
+        with:
+          php-version: '8.3'
+          extensions: bcmath, ctype, curl, dom, fileinfo, intl, gd, json, mbstring, pdo_sqlite, openssl, sqlite3, xml, zip
+          coverage: none
+
+      - name: Set up Node.js
+        if: steps.config.outputs.ready == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24.24.0'
+
+      - name: Build Akaunting and install the test runner
+        if: steps.config.outputs.ready == 'true'
+        env:
+          NODE_OPTIONS: --max-old-space-size=3072
+        run: |
+          composer install --prefer-dist --no-interaction --no-scripts --no-progress
+          npm ci --no-audit --no-fund
+          npm run development
+          npm install -g @testrigor/testrigor-cli@3.0.0 --no-audit --no-fund
+
+      - name: Start the disposable application fixture
+        if: steps.config.outputs.ready == 'true'
+        env:
+          AKAUNTING_API_KEY: ${{ secrets.AKAUNTING_API_KEY }}
+        run: bash tests/E2E/setup/start.sh
+
+      - name: Run the catalog price journey
+        if: steps.config.outputs.ready == 'true'
+        env:
+          SUITE: ${{ vars.TESTRIGOR_SUITE_ID }}
+          TESTRIGOR_API_KEY: ${{ secrets.TESTRIGOR_CI_TOKEN }}
+          TR_BRANCH: ${{ github.head_ref || github.ref_name }}
+          TR_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          NODE_OPTIONS: --dns-result-order=ipv4first
+        run: bash tests/E2E/run.sh
+
+      - name: Upload JUnit results
+        if: ${{ !cancelled() && steps.config.outputs.ready == 'true' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: catalog-browser-test-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/akaunting-e2e-report.xml
+          if-no-files-found: ignore
+          retention-days: 7

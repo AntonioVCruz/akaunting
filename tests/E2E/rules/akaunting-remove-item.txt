@@ -1,0 +1,8 @@
+click "Items"
+check that page contains stored value from "itemName"
+hover over stored value "itemName"
+click button "delete" in the context of first table at row containing stored value "itemName"
+check that page contains "Delete Item"
+click button exactly "Delete"
+reload
+check that page doesn't contain stored value from "itemName"
